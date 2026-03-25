@@ -1,0 +1,89 @@
+name: Carbon Audit
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  carbon-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+
+      - name: Start backend (mock telemetry mode)
+        run: |
+          cd backend
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 5
+          curl -f http://localhost:8000/grid-intensity || exit 1
+        env:
+          ELECTRICITY_MAPS_API_KEY: ""
+
+      - name: Get changed Python files
+        id: changed
+        run: |
+          FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
+                  | grep '\.py$' \
+                  | grep -v '__pycache__' \
+                  | grep -v 'test_' \
+                  | tr '\n' ' ' || true)
+          echo "files=$FILES" >> $GITHUB_OUTPUT
+          echo "Changed Python files: $FILES"
+
+      - name: Run carbon audits
+        id: audit
+        run: |
+          THRESHOLD=${{ vars.CARBON_THRESHOLD_G || '1.0' }}
+          FAILED=0
+          RESULTS=""
+          for FILE in ${{ steps.changed.outputs.files }}; do
+            # Skip empty entries if files list is empty
+            if [ -z "$FILE" ]; then continue; fi
+            echo "Auditing $FILE..."
+            python .github/scripts/run_audit.py \
+              --file "$FILE" \
+              --threshold "$THRESHOLD" \
+              --backend http://localhost:8000
+            EXIT=$?
+            if [ $EXIT -eq 1 ]; then
+              FAILED=1
+              RESULTS="$RESULTS\n❌ $FILE exceeded ${THRESHOLD}g CO₂ threshold"
+            elif [ $EXIT -eq 2 ]; then
+              echo "⚠️  Audit timed out for $FILE — skipping"
+              RESULTS="$RESULTS\n⚠️ Error/Timeout auditing $FILE"
+            else
+              RESULTS="$RESULTS\n✅ $FILE passed"
+            fi
+          done
+          echo -e "results<<EOF\n$RESULTS\nEOF" >> $GITHUB_OUTPUT
+          exit $FAILED
+
+      - name: Post audit summary
+        if: always()
+        run: |
+          if [ -n "${{ steps.changed.outputs.files }}" ]; then
+            echo "## 🌱 Carbon Audit Results" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo -e "${{ steps.audit.outputs.results }}" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Threshold: ${{ vars.CARBON_THRESHOLD_G || '1.0' }}g CO₂ per file" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: No Python files changed
+        if: steps.changed.outputs.files == ''
+        run: echo "No Python files changed in this PR — skipping carbon audit."

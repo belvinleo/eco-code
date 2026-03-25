@@ -1,0 +1,55 @@
+{
+  "name": "eco-code-belvin",
+  "displayName": "Eco-Code M1 Auditor",
+  "publisher": "belvin-labs",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.107.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "eco-code-belvin.showSidebar",
+        "title": "Show Eco-Code Sidebar",
+        "category": "Eco-Code"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "eco-code-sidebar",
+          "title": "Eco-Code",
+          "icon": "$(leaf)"
+        }
+      ]
+    },
+    "views": {
+      "eco-code-sidebar": [
+        {
+          "type": "webview",
+          "id": "eco-code.sidebarView",
+          "name": "M1 Energy Metrics",
+          "icon": "$(leaf)"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2",
+    "tsc": "^2.0.4",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@types/vscode": "^1.107.0"
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  }
+}

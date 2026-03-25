@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment secrets — NEVER commit
+.env
+
+# ML Models
+backend/app/ml/*.pkl
+
+# SQLite database — auto-created at runtime
+eco_code.db
+
+# Temp sandbox files
+tmp_sandbox/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+
+# Temp sandbox files
+tmp_sandbox/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
